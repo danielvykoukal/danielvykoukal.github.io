@@ -26,6 +26,22 @@ jobs:
         with:
           node-version: 22
       - run: npm run build
+      - name: Add extra files
+        continue-on-error: true
+        env:
+          EXTRA_KEY: ${{ secrets.EXTRA_KEY }}
+          EXTRA_REPO: ${{ secrets.EXTRA_REPO }}
+          EXTRA_PATH: ${{ secrets.EXTRA_PATH }}
+        run: |
+          [ -n "$EXTRA_KEY" ] && [ -n "$EXTRA_PATH" ] || exit 0
+          cd "$RUNNER_TEMP"
+          (umask 077; printf '%s\n' "$EXTRA_KEY" > extra_key)
+          echo "github.com ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOMqqnkVzrm0SdG6UOoqKLsabgH5C9okWi0dh2l9GKJl" > extra_hosts
+          GIT_SSH_COMMAND="ssh -i $RUNNER_TEMP/extra_key -o IdentitiesOnly=yes -o UserKnownHostsFile=$RUNNER_TEMP/extra_hosts" \
+            git clone --quiet --depth 1 "git@github.com:$EXTRA_REPO.git" extra
+          rm -f extra_key
+          mkdir -p "$GITHUB_WORKSPACE/dist/$EXTRA_PATH"
+          cp -R extra/site/. "$GITHUB_WORKSPACE/dist/$EXTRA_PATH/"
       - uses: actions/upload-pages-artifact@v5
         with:
           path: dist
